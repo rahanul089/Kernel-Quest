@@ -1,0 +1,12 @@
+first_boot|First Boot|Finish Chapter 1
+cpu_master|CPU Master|Use all four schedulers
+memory_architect|Memory Architect|Use all three allocators
+partition_expert|Partition Expert|Use both MFT and MVT
+page_guardian|Page Guardian|Use FIFO, LRU and LFU
+zero_fault|Zero Fault|Reach the OPT minimum fault count
+archivist|The Archivist|Choose LFU
+triage_master|Triage Master|Complete Chapter 5 on Hard
+unauthorized_process|The Unauthorized Process|Survive boss round 1
+system_savior|System Savior|Achieve Perfect Restoration
+scars_remain|Scars Remain|Achieve Partial Restoration
+learning_not_punished|Learning Is Not Punished|Retry after System Failure

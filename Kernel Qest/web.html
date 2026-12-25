@@ -1,0 +1,103 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kernel Quest</title>
+<style>
+:root{color-scheme:light dark;--bg:#e9f0f5;--card:#fff;--fg:#132637;--line:#b9cbd8}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1a26;--card:#172737;--fg:#e3eef8;--line:#34506a}}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:auto;padding:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:12px 0;overflow-x:auto}
+button{font:inherit;padding:8px 14px;margin:4px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+button.on{border-color:#2474d6;background:#2474d6;color:#fff}
+i{display:inline-block;font-style:normal;min-width:26px;padding:4px 7px;margin:2px;border-radius:4px;color:#fff;background:#60748a;text-align:center}
+.g{background:#1d7f49}.r{background:#bf352d}.y{background:#9a6a00}.p1{background:#2463b8}.p2{background:#7e3aa8}.p3{background:#0f7b83}.p4{background:#a84f12}
+table{border-collapse:collapse}td,th{border:1px solid var(--line);padding:2px 12px}meter{width:200px;height:18px}
+</style>
+<h1>Kernel Quest</h1><div id="hud"></div><main id="app"></main>
+<script id="algo">
+const CPU=['FCFS','Shortest job','Round Robin','Priority'],FIT=['First fit','Best fit','Worst fit'],PAGE=['FIFO','LRU','LFU'];
+function cpu(a,J){ // J: [id,arrive,need,priority] -> timeline and average wait
+  const left=J.map(j=>j[2]),done=[],line=[],q=[],seen=[];let t=0,cur;
+  const arrive=()=>J.forEach((j,i)=>{if(j[1]<=t&&!seen[i]){seen[i]=1;q.push(i)}});
+  arrive();
+  while(done.filter(x=>x>=0).length<J.length){
+    if(!q.length){line.push(0);t++;arrive();continue}
+    if(a==1)q.sort((x,y)=>J[x][2]-J[y][2]||J[x][1]-J[y][1]);
+    if(a==3)q.sort((x,y)=>J[x][3]-J[y][3]||J[x][1]-J[y][1]);
+    cur=q.shift();let n=a==2?Math.min(2,left[cur]):left[cur];
+    while(n--){line.push(J[cur][0]);left[cur]--;t++;arrive()}
+    if(left[cur])q.push(cur);else done[cur]=t}
+  return{line,wait:J.reduce((s,j,i)=>s+done[i]-j[1]-j[2],0)/J.length}}
+function fit(a,B,P){const free=[...B],at=P.map(p=>{let k=-1;free.forEach((f,i)=>{if(f>=p&&(k<0||a==1&&f<free[k]||a==2&&f>free[k]))k=i});if(k>=0)free[k]-=p;return k});
+  return{at,free,out:at.filter(x=>x<0).length}}
+function page(a,R,n){ // a: 0 FIFO, 1 LRU, 2 LFU, 3 best possible
+  const m=[],came=[],used=[],cnt=[],log=[];let faults=0;
+  R.forEach((p,t)=>{let k=m.indexOf(p),hit=k>=0;
+    if(!hit){faults++;if(m.length<n)k=m.length;else{
+      const next=x=>{const i=R.indexOf(x,t+1);return i<0?1e9:i};
+      const score=i=>a==0?came[i]:a==1?used[i]:a==2?cnt[i]*1000+came[i]:-next(m[i]);
+      k=0;for(let i=1;i<n;i++)if(score(i)<score(k))k=i}
+      m[k]=p;came[k]=t;cnt[k]=0}
+    used[k]=t;cnt[k]++;log.push({p,hit,ram:m.join(' ')})});
+  return{faults,log}}
+</script>
+<script>
+const NAMES=['CPU scheduling','Memory allocation','Partitions','Page replacement','System overload','Boss fight'];
+const BASE={j:[[1,0,5,2],[2,1,3,1],[3,2,8,4],[4,3,2,3]],b:[200,300,150,400],p:[180,250,120,200],r:[1,2,3,1,4,2,5]};
+const rnd=(n,lo,hi)=>Array.from({length:n},()=>lo+Math.floor(Math.random()*(hi-lo+1)));
+const fresh=()=>({ch:1,hp:100,score:0,round:1,mft:false,stars:[],sc:null});
+let S=fresh(),practice=0,pick=[],slow=false;
+try{S=JSON.parse(localStorage.kq)||S}catch(e){}
+const save=()=>{try{localStorage.kq=JSON.stringify(S)}catch(e){}};
+const $=id=>document.getElementById(id),cls=id=>id?'p'+((id-1)%4+1):'';
+function data(ch){
+  if(ch==5){S.sc=S.sc||{j:rnd(5,1,8).map((b,i)=>[i+1,rnd(1,0,4)[0],b,rnd(1,1,5)[0]]),b:rnd(4,100,399),p:rnd(5,50,299),r:rnd(10,1,5)};return S.sc}
+  if(ch!=6)return BASE;
+  const d=JSON.parse(JSON.stringify(BASE)),n=S.round;
+  if(n==1||n==4)d.j.push([9,0,2,0]);
+  if((n==2||n==4)&&!S.mft)d.b.splice(3,1,200,200);
+  if(n>=3)d.r=d.r.flatMap((x,i)=>i>1?[x,d.r[i-2]]:[x]);
+  return d}
+const groups=ch=>({1:[CPU],2:[FIT],3:[['MFT (fixed rooms)','MVT (flexible)']],4:[PAGE]}[ch]||[CPU,FIT,PAGE]);
+const hints=['A shop queue: who should be served first?','Boxes on shelves: which shelf should each box take?','MFT stops the boss splitting memory. MVT gives 50 extra points.','A small desk: which book do you put away?','Combine what you learned in chapters 1, 2 and 4.','Look at what the boss changed, then choose again.'];
+function info(ch,d){
+  const jobs='<table><tr><th>Job<th>Arrives<th>Needs<th>Priority</tr>'+d.j.map(j=>`<tr><td>P${j.join('<td>')}</tr>`).join('')+'</table>';
+  const mem=`<p>Memory shelves (KB): ${d.b.join(', ')}<br>Jobs (KB): ${d.p.join(', ')}</p>`,pg=`<p>Pages wanted: ${d.r.join(' ')} (3 slots)</p>`;
+  return ch==1?jobs:ch==2?mem:ch==3?'<p>How should memory be divided?</p>':ch==4?pg:jobs+mem+pg}
+function cityMap(){return['Hospital','Water','Rooms','Traffic','Power'].map((n,i)=>{const s=S.stars[i]||0;return`<i class="${['','r','y','g'][s]}">${n} ${['?','down','weak','OK'][s]}</i>`}).join('')}
+function show(){
+  const ch=practice||S.ch;pick=[];
+  $('hud').innerHTML=`Health <meter min=0 max=100 low=40 high=70 optimum=100 value=${S.hp}></meter> ${S.hp} &nbsp; Score ${S.score}<br>${cityMap()}<br>
+  <button onclick="if(confirm('Erase progress and start again?')){S=fresh();practice=0;save();show()}">New game</button>Practice: ${[1,2,3,4].map(n=>`<button onclick="practice=${n};show()">${n}</button>`).join('')}${practice?'<button onclick="practice=0;show()">Back to story</button>':''}
+  <label><input type=checkbox ${slow?'checked':''} onchange="slow=this.checked"> Slow motion</label>`;
+  $('app').innerHTML=`<section><h2>${practice?'Practice':'Chapter '+ch}: ${NAMES[ch-1]}${ch==6&&!practice?', round '+S.round+' of 4':''}</h2>${info(ch,data(ch))}
+  ${groups(ch).map((g,i)=>`<div>${g.map((o,k)=>`<button data-g=${i} onclick="choose(this,${i},${k})">${o}</button>`).join('')}</div>`).join('')}
+  <p><button onclick="alert(hints[${ch-1}])">Hint</button><button id=go disabled onclick="run(${ch})">Run</button></p></section><div id=out></div>`;save()}
+function choose(b,g,k){pick[g]=k;document.querySelectorAll(`[data-g="${g}"]`).forEach(x=>x.classList.toggle('on',x==b));$('go').disabled=groups(practice||S.ch).some((_,i)=>pick[i]===undefined)}
+function run(ch){
+  $('go').disabled=true;const d=data(ch),F=[];let html='',ranks=[],stars=3,loss=0,pts=0,why='Great choice.';
+  const rank=(all,v)=>[...all].sort((a,b)=>a-b).indexOf(v);
+  if(ch!=3&&[1,5,6].includes(ch)||ch==1){const all=CPU.map((_,a)=>cpu(a,d.j)),r=all[pick[0]];
+    html+='<h3>CPU timeline</h3>'+r.line.map(x=>`<i class="step ${cls(x)}">${x?'P'+x:'idle'}</i>`).join('')+'<p>'+all.map((x,a)=>`${CPU[a]}: average wait ${x.wait.toFixed(2)}`).join('<br>');ranks.push(rank(all.map(x=>x.wait),r.wait))}
+  if([2,5,6].includes(ch)){const g=ch==2?0:1,all=FIT.map((_,a)=>fit(a,d.b,d.p)),r=all[pick[g]];
+    html+='<h3>Memory shelves</h3>'+d.b.map((size,s)=>`<div class=step>${size}KB: ${d.p.map((p,i)=>r.at[i]==s?`<i class=${cls(i+1)}>P${i+1} ${p}</i>`:'').join('')}<i>free ${r.free[s]}</i></div>`).join('')+r.at.map((s,i)=>s<0?`<i class="step r">P${i+1} has no room</i>`:'').join('')+'<p>'+all.map((x,a)=>`${FIT[a]}: ${x.out} left out`).join('<br>');ranks.push(rank(all.map(x=>x.out),r.out));if(ch==2)loss=r.out*10}
+  if([4,5,6].includes(ch)){const g=ch==4?0:2,r=page(pick[g],d.r,3),all=PAGE.map((_,a)=>page(a,d.r,3).faults);
+    html+='<h3>Page slots</h3>'+r.log.map(x=>`<div class=step>page ${x.p} <i class=${x.hit?'g':'r'}>${x.hit?'found':'FAULT'}</i> RAM: ${x.ram}</div>`).join('')+'<p>'+all.map((f,a)=>`${PAGE[a]}: ${f} faults`).join('<br>');ranks.push(rank(all,r.faults));
+    if(ch==4){const extra=r.faults-page(3,d.r,3).faults;loss=extra*10;if(extra)stars=extra>1?1:2;pts=100+(extra?-5*extra:60)+(pick[0]==2?40:0);if(extra)why=extra+' more fault(s) than the best possible.'}}
+  const bad=ranks.reduce((a,b)=>a+b,0);
+  if(ch==1){pts=bad?130:180;if(bad){stars=2;loss=10;why='Another scheduler had less waiting.'}}
+  if(ch==2){pts=loss?100-loss*2:180;if(loss){stars=1;why='Some jobs found no room.'}}
+  if(ch==3){pts=pick[0]?200:150;why=pick[0]?'Flexible memory: more score, but the boss can split it.':'Fixed rooms: the boss cannot split them.'}
+  if(ch>4){loss=ch==6?bad*5:0;stars=bad?(bad>2?1:2):3;pts=ch==5?(bad?100:200):(bad?80:130);if(bad)why='Some choices were not the best.'}
+  $('out').innerHTML='<section>'+html+'<div id=end></div></section>';
+  const steps=[...$('out').querySelectorAll('.step')];steps.forEach(e=>e.style.visibility='hidden');
+  let n=0;(function next(){if(n<steps.length){steps[n++].style.visibility='';setTimeout(next,slow?900:120)}else finish(ch,stars,loss,pts,why)})()}
+function finish(ch,stars,loss,pts,why){
+  let ending='';
+  if(!practice){S.hp=Math.max(0,S.hp-loss);S.score+=pts;if(ch<6)S.stars[ch-1]=stars;if(ch==3)S.mft=pick[0]==0;
+    if(ch==6&&loss==0)S.best=(S.best||0)+1;
+    if(S.hp==0)ending='System Failure';else if(ch==6&&S.round==4)ending=S.best==4&&S.hp>50&&S.score>=900?'Perfect Restoration':'Partial Restoration';
+    else if(ch==6)S.round++;else S.ch++;
+    if(ending){const score=S.score;S=fresh();ending+=`, final score ${score}. A new game is ready`}
+    save()}
+  if(!$('end'))return;
+  $('end').innerHTML=`<h3>${'★'.repeat(stars)}${'☆'.repeat(3-stars)} ${why}</h3><p>${practice?'Practice: no health or score change.':`Health lost: ${loss}. Points: ${pts}.`}</p>${ending?'<h2>'+ending+'</h2>':''}<button onclick="show()">${practice?'Try again':'Continue'}</button>`}
+show();
+</script></html>
